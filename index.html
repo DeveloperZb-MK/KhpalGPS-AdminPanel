@@ -73,7 +73,7 @@
             <!-- Header Row -->
             <div class="header-row">
                 <h2 style="margin: 0; font-size: 24px; font-weight: 700; color: #1e293b;">KHPAL GPS Access Control</h2>
-                <button class="btn-outline" onclick="logout()">Log Out</button>
+                <button class="btn-outline" onclick="logout(false)">Log Out</button>
             </div>
             
             <!-- Tabs & Refresh Row -->
@@ -132,7 +132,7 @@
 <div id="customModal" class="modal-overlay">
     <div class="modal-content">
         <h3>Custom Duration</h3>
-        <p style="font-size: 14px; color: #64748b; margin-bottom: 20px;">Set the exact duration. Leave blank or 0 for fields not included. <strong>Decimals are not allowed.</strong></p>
+        <p style="font-size: 14px; color: #64748b; margin-bottom: 20px;">Set the exact duration. Leave blank or 0 for fields not included. <strong>No decimals allowed.</strong></p>
         <div class="modal-inputs">
             <div>
                 <label>Years (Max 100)</label>
@@ -168,6 +168,55 @@
     let currentTab = 'pending';
     let activeUserIdForCustom = null;
 
+    // --- INACTIVITY LOGOUT LOGIC ---
+    let lastActivityTime = Date.now();
+    const INACTIVITY_LIMIT = 3 * 60 * 1000; // 3 minutes in milliseconds
+    let inactivityCheckInterval = null;
+
+    function updateActivity() {
+        lastActivityTime = Date.now();
+    }
+
+    function startInactivityTracking() {
+        // Listen for user interactions (Desktop & Mobile)
+        ['mousemove', 'mousedown', 'keypress', 'scroll', 'touchstart'].forEach(event => {
+            document.addEventListener(event, updateActivity, true);
+        });
+
+        // Instantly check timer when user returns to the tab/app
+        document.addEventListener("visibilitychange", handleVisibilityChange);
+
+        lastActivityTime = Date.now(); // Initialize on start
+        
+        // Check every 5 seconds just to be safe
+        inactivityCheckInterval = setInterval(() => {
+            if (Date.now() - lastActivityTime >= INACTIVITY_LIMIT) {
+                logout(true); // true indicates timeout
+            }
+        }, 5000); 
+    }
+
+    function stopInactivityTracking() {
+        ['mousemove', 'mousedown', 'keypress', 'scroll', 'touchstart'].forEach(event => {
+            document.removeEventListener(event, updateActivity, true);
+        });
+        document.removeEventListener("visibilitychange", handleVisibilityChange);
+        
+        if (inactivityCheckInterval) {
+            clearInterval(inactivityCheckInterval);
+            inactivityCheckInterval = null;
+        }
+    }
+
+    function handleVisibilityChange() {
+        // If the user comes back to the tab, check if they've been gone too long
+        if (document.visibilityState === 'visible') {
+            if (Date.now() - lastActivityTime >= INACTIVITY_LIMIT) {
+                logout(true);
+            }
+        }
+    }
+
     // --- SESSION MANAGEMENT ---
     window.onload = function() {
         const savedSecret = localStorage.getItem('adminSecret');
@@ -176,6 +225,7 @@
             document.getElementById('loginSection').style.display = 'none';
             document.getElementById('dashboardSection').style.display = 'block';
             switchTab('pending');
+            startInactivityTracking();
         }
     };
 
@@ -203,10 +253,16 @@
         document.getElementById('loginSection').style.display = 'none';
         document.getElementById('dashboardSection').style.display = 'block';
         switchTab('pending');
+        startInactivityTracking();
     }
 
-    function logout() {
+    function logout(isTimeout = false) {
+        stopInactivityTracking();
         localStorage.removeItem('adminSecret');
+        
+        if (isTimeout) {
+            alert("Your session has expired due to 3 minutes of inactivity. You will be logged out.");
+        }
         location.reload();
     }
 
@@ -235,7 +291,26 @@
     }
 
     // --- CUSTOM DURATION LOGIC ---
+    
+    // Workaround for <select> not firing onchange if clicking the same option again
+    function handleSelectClick(select) {
+        if (select.value === 'custom') {
+            select.value = '43200'; // Temporarily reset visually
+            select.setAttribute('data-just-reset', 'true');
+        }
+    }
+
+    function handleSelectBlur(select) {
+        if (select.getAttribute('data-just-reset') === 'true') {
+            if (select.getAttribute('data-custom')) {
+                select.value = 'custom'; // Restore if they clicked out without selecting anything
+            }
+            select.removeAttribute('data-just-reset');
+        }
+    }
+
     function handleDurationChange(select, userId) {
+        select.removeAttribute('data-just-reset'); // Clear flag
         if (select.value === 'custom') {
             openCustomModal(userId);
         }
@@ -307,24 +382,31 @@
         const hVal = hEl.value.trim();
         const miVal = miEl.value.trim();
 
-        // 1. Strict Decimal Check
+        let errors = [];
+
+        // 1. Check for decimals
         if (yVal.includes('.') || moVal.includes('.') || dVal.includes('.') || hVal.includes('.') || miVal.includes('.')) {
-            alert("Decimals are not allowed. Please enter a whole number.");
-            return;
+            errors.push("• Decimals are not allowed. Please enter whole numbers only.");
         }
 
+        // 2. Check limits
         const years = parseInt(yVal, 10) || 0;
         const months = parseInt(moVal, 10) || 0;
         const days = parseInt(dVal, 10) || 0;
         const hours = parseInt(hVal, 10) || 0;
         const minutes = parseInt(miVal, 10) || 0;
 
-        // 2. Limit Check
-        if (years < 0 || years > 100) { alert("Years must be between 0 and 100."); yEl.focus(); return; }
-        if (months < 0 || months > 12) { alert("Months must be between 0 and 12."); moEl.focus(); return; }
-        if (days < 0 || days > 31) { alert("Days must be between 0 and 31."); dEl.focus(); return; }
-        if (hours < 0 || hours > 24) { alert("Hours must be between 0 and 24."); hEl.focus(); return; }
-        if (minutes < 0 || minutes > 60) { alert("Minutes must be between 0 and 60."); miEl.focus(); return; }
+        if (years < 0 || years > 100) errors.push("• Years must be between 0 and 100.");
+        if (months < 0 || months > 12) errors.push("• Months must be between 0 and 12.");
+        if (days < 0 || days > 31) errors.push("• Days must be between 0 and 31.");
+        if (hours < 0 || hours > 24) errors.push("• Hours must be between 0 and 24.");
+        if (minutes < 0 || minutes > 60) errors.push("• Minutes must be between 0 and 60.");
+
+        // If there are any errors, show them all together and stop
+        if (errors.length > 0) {
+            alert("Please correct the following issues:\n\n" + errors.join("\n"));
+            return;
+        }
 
         // Convert to total minutes
         const totalMinutes = (years * 365 * 24 * 60) + (months * 30 * 24 * 60) + (days * 24 * 60) + (hours * 60) + minutes;
@@ -358,7 +440,7 @@
                 headers: { 'x-admin-secret': adminSecretValue }
             });
             
-            if(response.status === 401) { alert("Incorrect Secret."); logout(); return; }
+            if(response.status === 401) { alert("Incorrect Secret."); logout(false); return; }
             const data = await response.json();
             
             if (data.success && data.users.length > 0) {
@@ -375,14 +457,14 @@
                             </td>
                             <td><span class="loc-text">${user.real_address || 'Not captured'}</span></td>
                             <td>
-                                <select id="duration_${user.id}" onchange="handleDurationChange(this, ${user.id})">
+                                <!-- Added onclick and onblur to handle re-selecting Custom -->
+                                <select id="duration_${user.id}" onchange="handleDurationChange(this, ${user.id})" onclick="handleSelectClick(this)" onblur="handleSelectBlur(this)">
                                     <option value="43200">1 Month</option>
                                     <option value="129600">3 Months</option>
                                     <option value="259200">6 Months</option>
                                     <option value="525600">1 Year</option>
                                     <option value="0">Permanent</option>
-                                    <!-- Added onclick to allow re-opening modal even if already selected -->
-                                    <option value="custom" onclick="openCustomModal(${user.id})">Custom...</option>
+                                    <option value="custom">Custom...</option>
                                 </select>
                             </td>
                             <td>
@@ -409,7 +491,7 @@
                 headers: { 'x-admin-secret': adminSecretValue }
             });
             
-            if(response.status === 401) { alert("Incorrect Secret."); logout(); return; }
+            if(response.status === 401) { alert("Incorrect Secret."); logout(false); return; }
             const data = await response.json();
             
             if (data.success && data.users.length > 0) {
