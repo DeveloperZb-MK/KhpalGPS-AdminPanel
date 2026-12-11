@@ -132,27 +132,27 @@
 <div id="customModal" class="modal-overlay">
     <div class="modal-content">
         <h3>Custom Duration</h3>
-        <p style="font-size: 14px; color: #64748b; margin-bottom: 20px;">Set the exact duration. Leave blank or 0 for fields not included.</p>
+        <p style="font-size: 14px; color: #64748b; margin-bottom: 20px;">Set the exact duration. Leave blank or 0 for fields not included. <strong>Decimals are not allowed.</strong></p>
         <div class="modal-inputs">
             <div>
                 <label>Years (Max 100)</label>
-                <input type="number" id="custom_years" min="0" max="100" placeholder="0">
+                <input type="number" id="custom_years" min="0" max="100" step="1" placeholder="0">
             </div>
             <div>
                 <label>Months (Max 12)</label>
-                <input type="number" id="custom_months" min="0" max="12" placeholder="0">
+                <input type="number" id="custom_months" min="0" max="12" step="1" placeholder="0">
             </div>
             <div>
                 <label>Days (Max 31)</label>
-                <input type="number" id="custom_days" min="0" max="31" placeholder="0">
+                <input type="number" id="custom_days" min="0" max="31" step="1" placeholder="0">
             </div>
             <div>
                 <label>Hours (Max 24)</label>
-                <input type="number" id="custom_hours" min="0" max="24" placeholder="0">
+                <input type="number" id="custom_hours" min="0" max="24" step="1" placeholder="0">
             </div>
             <div>
                 <label>Mins (Max 60)</label>
-                <input type="number" id="custom_minutes" min="0" max="60" placeholder="0">
+                <input type="number" id="custom_minutes" min="0" max="60" step="1" placeholder="0">
             </div>
         </div>
         <div style="display: flex; gap: 10px; justify-content: flex-end;">
@@ -237,21 +237,60 @@
     // --- CUSTOM DURATION LOGIC ---
     function handleDurationChange(select, userId) {
         if (select.value === 'custom') {
-            activeUserIdForCustom = userId;
-            document.getElementById('custom_years').value = '';
-            document.getElementById('custom_months').value = '';
-            document.getElementById('custom_days').value = '';
-            document.getElementById('custom_hours').value = '';
-            document.getElementById('custom_minutes').value = '';
-            document.getElementById('customModal').style.display = 'flex';
+            openCustomModal(userId);
         }
+    }
+
+    function openCustomModal(userId) {
+        activeUserIdForCustom = userId;
+        const select = document.getElementById(`duration_${userId}`);
+        
+        const yEl = document.getElementById('custom_years');
+        const moEl = document.getElementById('custom_months');
+        const dEl = document.getElementById('custom_days');
+        const hEl = document.getElementById('custom_hours');
+        const miEl = document.getElementById('custom_minutes');
+
+        // Reset fields first
+        yEl.value = '';
+        moEl.value = '';
+        dEl.value = '';
+        hEl.value = '';
+        miEl.value = '';
+
+        // Pre-fill fields if there's an existing custom duration
+        const existingMinutes = parseInt(select.getAttribute('data-custom') || 0);
+        if (existingMinutes > 0) {
+            let remaining = existingMinutes;
+            const y = Math.floor(remaining / (365 * 24 * 60));
+            remaining -= y * (365 * 24 * 60);
+            
+            const mo = Math.floor(remaining / (30 * 24 * 60));
+            remaining -= mo * (30 * 24 * 60);
+            
+            const d = Math.floor(remaining / (24 * 60));
+            remaining -= d * (24 * 60);
+            
+            const h = Math.floor(remaining / 60);
+            const mi = remaining % 60;
+
+            if (y > 0) yEl.value = y;
+            if (mo > 0) moEl.value = mo;
+            if (d > 0) dEl.value = d;
+            if (h > 0) hEl.value = h;
+            if (mi > 0) miEl.value = mi;
+        }
+
+        document.getElementById('customModal').style.display = 'flex';
     }
 
     function closeCustomModal() {
         document.getElementById('customModal').style.display = 'none';
-        // Reset to 1 Month default if user cancels
+        // Reset to 1 Month default if user cancels and hasn't set a custom time yet
         const select = document.getElementById(`duration_${activeUserIdForCustom}`);
-        if (select && select.value === 'custom') select.value = '43200'; 
+        if (select && select.value === 'custom' && !select.getAttribute('data-custom')) {
+            select.value = '43200'; 
+        }
         activeUserIdForCustom = null;
     }
 
@@ -262,20 +301,32 @@
         const hEl = document.getElementById('custom_hours');
         const miEl = document.getElementById('custom_minutes');
 
-        const years = parseInt(yEl.value, 10) || 0;
-        const months = parseInt(moEl.value, 10) || 0;
-        const days = parseInt(dEl.value, 10) || 0;
-        const hours = parseInt(hEl.value, 10) || 0;
-        const minutes = parseInt(miEl.value, 10) || 0;
+        const yVal = yEl.value.trim();
+        const moVal = moEl.value.trim();
+        const dVal = dEl.value.trim();
+        const hVal = hEl.value.trim();
+        const miVal = miEl.value.trim();
 
-        // Strict limit enforcement
-        if (years < 0 || years > 100) { alert("Years must be a whole number between 0 and 100."); yEl.focus(); return; }
-        if (months < 0 || months > 12) { alert("Months must be a whole number between 0 and 12."); moEl.focus(); return; }
-        if (days < 0 || days > 31) { alert("Days must be a whole number between 0 and 31."); dEl.focus(); return; }
-        if (hours < 0 || hours > 24) { alert("Hours must be a whole number between 0 and 24."); hEl.focus(); return; }
-        if (minutes < 0 || minutes > 60) { alert("Minutes must be a whole number between 0 and 60."); miEl.focus(); return; }
+        // 1. Strict Decimal Check
+        if (yVal.includes('.') || moVal.includes('.') || dVal.includes('.') || hVal.includes('.') || miVal.includes('.')) {
+            alert("Decimals are not allowed. Please enter a whole number.");
+            return;
+        }
 
-        // Convert to total minutes (assuming 365 days/yr, 30 days/mo)
+        const years = parseInt(yVal, 10) || 0;
+        const months = parseInt(moVal, 10) || 0;
+        const days = parseInt(dVal, 10) || 0;
+        const hours = parseInt(hVal, 10) || 0;
+        const minutes = parseInt(miVal, 10) || 0;
+
+        // 2. Limit Check
+        if (years < 0 || years > 100) { alert("Years must be between 0 and 100."); yEl.focus(); return; }
+        if (months < 0 || months > 12) { alert("Months must be between 0 and 12."); moEl.focus(); return; }
+        if (days < 0 || days > 31) { alert("Days must be between 0 and 31."); dEl.focus(); return; }
+        if (hours < 0 || hours > 24) { alert("Hours must be between 0 and 24."); hEl.focus(); return; }
+        if (minutes < 0 || minutes > 60) { alert("Minutes must be between 0 and 60."); miEl.focus(); return; }
+
+        // Convert to total minutes
         const totalMinutes = (years * 365 * 24 * 60) + (months * 30 * 24 * 60) + (days * 24 * 60) + (hours * 60) + minutes;
 
         if (totalMinutes === 0) {
@@ -330,7 +381,8 @@
                                     <option value="259200">6 Months</option>
                                     <option value="525600">1 Year</option>
                                     <option value="0">Permanent</option>
-                                    <option value="custom">Custom...</option>
+                                    <!-- Added onclick to allow re-opening modal even if already selected -->
+                                    <option value="custom" onclick="openCustomModal(${user.id})">Custom...</option>
                                 </select>
                             </td>
                             <td>
