@@ -249,31 +249,49 @@
 
     function closeCustomModal() {
         document.getElementById('customModal').style.display = 'none';
-        // Reset to default if canceled
+        // Reset to 1 Month default if user cancels
         const select = document.getElementById(`duration_${activeUserIdForCustom}`);
-        if (select) select.value = '43200'; 
+        if (select && select.value === 'custom') select.value = '43200'; 
         activeUserIdForCustom = null;
     }
 
     function saveCustomDuration() {
-        // Enforce limits and default to 0
-        const years = Math.min(Math.max(parseInt(document.getElementById('custom_years').value, 10) || 0, 0), 100);
-        const months = Math.min(Math.max(parseInt(document.getElementById('custom_months').value, 10) || 0, 0), 12);
-        const days = Math.min(Math.max(parseInt(document.getElementById('custom_days').value, 10) || 0, 0), 31);
-        const hours = Math.min(Math.max(parseInt(document.getElementById('custom_hours').value, 10) || 0, 0), 24);
-        const minutes = Math.min(Math.max(parseInt(document.getElementById('custom_minutes').value, 10) || 0, 0), 60);
+        const yEl = document.getElementById('custom_years');
+        const moEl = document.getElementById('custom_months');
+        const dEl = document.getElementById('custom_days');
+        const hEl = document.getElementById('custom_hours');
+        const miEl = document.getElementById('custom_minutes');
 
-        // Convert to total minutes (assuming 365 days/yr, 30 days/mo for simplicity)
+        const years = parseInt(yEl.value, 10) || 0;
+        const months = parseInt(moEl.value, 10) || 0;
+        const days = parseInt(dEl.value, 10) || 0;
+        const hours = parseInt(hEl.value, 10) || 0;
+        const minutes = parseInt(miEl.value, 10) || 0;
+
+        // Strict limit enforcement
+        if (years < 0 || years > 100) { alert("Years must be a whole number between 0 and 100."); yEl.focus(); return; }
+        if (months < 0 || months > 12) { alert("Months must be a whole number between 0 and 12."); moEl.focus(); return; }
+        if (days < 0 || days > 31) { alert("Days must be a whole number between 0 and 31."); dEl.focus(); return; }
+        if (hours < 0 || hours > 24) { alert("Hours must be a whole number between 0 and 24."); hEl.focus(); return; }
+        if (minutes < 0 || minutes > 60) { alert("Minutes must be a whole number between 0 and 60."); miEl.focus(); return; }
+
+        // Convert to total minutes (assuming 365 days/yr, 30 days/mo)
         const totalMinutes = (years * 365 * 24 * 60) + (months * 30 * 24 * 60) + (days * 24 * 60) + (hours * 60) + minutes;
 
         if (totalMinutes === 0) {
-            alert("Total duration is 0. Please enter a valid duration or select Permanent.");
+            alert("Total duration cannot be 0. Please enter a valid duration or select Permanent.");
+            yEl.focus();
             return;
         }
 
         const select = document.getElementById(`duration_${activeUserIdForCustom}`);
         if (select) {
             select.setAttribute('data-custom', totalMinutes);
+            // Update the visual text in the dropdown to show the custom value
+            const selectedOption = select.options[select.selectedIndex];
+            if (selectedOption.value === 'custom') {
+                selectedOption.text = `Custom (${totalMinutes} mins)`;
+            }
         }
         document.getElementById('customModal').style.display = 'none';
         activeUserIdForCustom = null;
