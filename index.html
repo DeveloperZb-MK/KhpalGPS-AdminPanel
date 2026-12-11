@@ -3,39 +3,51 @@
 <head>
     <title>KHPAL GPS Admin Dashboard</title>
     <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #eef2f5; padding: 20px; margin: 0; color: #333; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f6f9; padding: 20px; margin: 0; color: #333; }
         .container { max-width: 1400px; margin: auto; }
-        .card { background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); margin-bottom: 20px; }
-        h1, h2 { color: #2c3e50; margin-top: 0; }
-        input, select, button { padding: 10px; margin: 5px 0; border-radius: 5px; border: 1px solid #ccc; font-size: 14px; }
-        button { cursor: pointer; font-weight: bold; border: none; transition: 0.2s; }
+        .card { background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); margin-bottom: 20px; border: 1px solid #e2e8f0; }
+        h1, h2, h3 { color: #1e293b; margin-top: 0; }
+        input, select, button { padding: 10px; margin: 5px 0; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 14px; font-family: inherit; }
+        button { cursor: pointer; font-weight: 600; border: none; transition: 0.2s; }
         .btn-primary { background: #3498db; color: white; }
         .btn-primary:hover { background: #2980b9; }
         .btn-success { background: #2ecc71; color: white; }
         .btn-success:hover { background: #27ae60; }
         .btn-danger { background: #e74c3c; color: white; }
         .btn-danger:hover { background: #c0392b; }
+        .btn-outline { background: white; color: #333; border: 1px solid #cbd5e1; }
+        .btn-outline:hover { background: #f8fafc; }
         
-        .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
-        .tab-btn { padding: 12px 20px; background: #d1d8e0; color: #333; border-radius: 5px; cursor: pointer; font-weight: bold; }
-        .tab-btn.active { background: #2c3e50; color: white; }
+        .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+        .tabs-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .tabs { display: flex; gap: 10px; }
+        .tab-btn { padding: 12px 20px; background: #e2e8f0; color: #333; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 14px; transition: 0.2s;}
+        .tab-btn.active { background: #1e293b; color: white; }
 
         table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; font-size: 14px; vertical-align: top;}
-        th { background: #f8f9fa; color: #555; }
-        tr:hover { background: #f1f1f1; }
+        th, td { padding: 16px 12px; text-align: left; border-bottom: 1px solid #e2e8f0; font-size: 14px; vertical-align: top;}
+        th { background: #f8fafc; color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 12px; letter-spacing: 0.5px;}
+        tr:hover { background: #f8fafc; }
         
         #loginSection { text-align: center; max-width: 400px; margin: 100px auto; }
         #dashboardSection { display: none; }
         .error { color: red; font-weight: bold; margin-top: 10px; }
-        .status-badge { background: #e8f5e9; color: #2e7d32; padding: 4px 8px; border-radius: 4px; font-weight: bold; font-size: 12px; white-space: nowrap;}
+        .status-badge { background: #e8f5e9; color: #2e7d32; padding: 6px 10px; border-radius: 4px; font-weight: 600; font-size: 12px; white-space: nowrap;}
 
         .password-wrapper { position: relative; width: 95%; margin: 0 auto 10px auto; }
         .password-wrapper input { width: 100%; padding-right: 40px; box-sizing: border-box; margin: 0; }
         .toggle-eye { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); cursor: pointer; font-size: 18px; user-select: none; }
         
-        .loc-text { color: #666; font-size: 11px; max-width: 200px; display: block; line-height: 1.4; margin-top: 4px; word-wrap: break-word;}
-        .device-id-text { font-family: monospace; font-size: 11px; color: #888; display: block; max-width: 150px; word-wrap: break-word;}
+        .loc-text { color: #64748b; font-size: 12px; max-width: 200px; display: block; line-height: 1.4; margin-top: 4px; word-wrap: break-word;}
+        .device-id-text { font-family: monospace; font-size: 11px; color: #94a3b8; display: block; max-width: 150px; word-wrap: break-word;}
+
+        /* Modal Styles */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; padding: 25px; border-radius: 10px; width: 600px; max-width: 90%; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        .modal-inputs { display: flex; gap: 12px; margin-bottom: 25px; }
+        .modal-inputs > div { flex: 1; }
+        .modal-inputs label { font-size: 12px; color: #64748b; display: block; margin-bottom: 6px; font-weight: 600; }
+        .modal-inputs input { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #cbd5e1; border-radius: 4px; }
     </style>
 </head>
 <body>
@@ -58,14 +70,19 @@
     <!-- DASHBOARD SECTION -->
     <div id="dashboardSection">
         <div class="card">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-                <h2>KHPAL GPS Access Control</h2>
-                <button class="btn-primary" onclick="refreshCurrentTab()">Refresh Data</button>
+            <!-- Header Row -->
+            <div class="header-row">
+                <h2 style="margin: 0; font-size: 24px; font-weight: 700; color: #1e293b;">KHPAL GPS Access Control</h2>
+                <button class="btn-outline" onclick="logout(false)">Log Out</button>
             </div>
             
-            <div class="tabs">
-                <div class="tab-btn active" id="tab-pending" onclick="switchTab('pending')">Pending Requests</div>
-                <div class="tab-btn" id="tab-approved" onclick="switchTab('approved')">Approved Users</div>
+            <!-- Tabs & Refresh Row -->
+            <div class="tabs-row">
+                <div class="tabs">
+                    <div class="tab-btn active" id="tab-pending" onclick="switchTab('pending')">Pending Requests</div>
+                    <div class="tab-btn" id="tab-approved" onclick="switchTab('approved')">Approved Users</div>
+                </div>
+                <button class="btn-primary" onclick="refreshCurrentTab()">Refresh Data</button>
             </div>
 
             <!-- PENDING TABLE -->
@@ -111,10 +128,106 @@
     </div>
 </div>
 
+<!-- CUSTOM DURATION MODAL -->
+<div id="customModal" class="modal-overlay">
+    <div class="modal-content">
+        <h3>Custom Duration</h3>
+        <p style="font-size: 14px; color: #64748b; margin-bottom: 20px;">Set the exact duration. Leave blank or 0 for fields not included. <strong>No decimals allowed.</strong></p>
+        <div class="modal-inputs">
+            <div>
+                <label>Years (Max 100)</label>
+                <input type="number" id="custom_years" min="0" max="100" step="1" placeholder="0">
+            </div>
+            <div>
+                <label>Months (Max 12)</label>
+                <input type="number" id="custom_months" min="0" max="12" step="1" placeholder="0">
+            </div>
+            <div>
+                <label>Days (Max 31)</label>
+                <input type="number" id="custom_days" min="0" max="31" step="1" placeholder="0">
+            </div>
+            <div>
+                <label>Hours (Max 24)</label>
+                <input type="number" id="custom_hours" min="0" max="24" step="1" placeholder="0">
+            </div>
+            <div>
+                <label>Mins (Max 60)</label>
+                <input type="number" id="custom_minutes" min="0" max="60" step="1" placeholder="0">
+            </div>
+        </div>
+        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+            <button class="btn-danger" onclick="closeCustomModal()" style="background: white; color: #e74c3c; border: 1px solid #e74c3c;">Cancel</button>
+            <button class="btn-success" onclick="saveCustomDuration()">Save Duration</button>
+        </div>
+    </div>
+</div>
+
 <script>
     const API_URL = 'https://khpalgps-access-api.developerzb-test.workers.dev';
     let adminSecretValue = '';
     let currentTab = 'pending';
+    let activeUserIdForCustom = null;
+
+    // --- INACTIVITY LOGOUT LOGIC ---
+    let lastActivityTime = Date.now();
+    const INACTIVITY_LIMIT = 3 * 60 * 1000; // 3 minutes in milliseconds
+    let inactivityCheckInterval = null;
+
+    function updateActivity() {
+        lastActivityTime = Date.now();
+    }
+
+    function startInactivityTracking() {
+        // Listen for user interactions (Desktop & Mobile)
+        ['mousemove', 'mousedown', 'keypress', 'scroll', 'touchstart'].forEach(event => {
+            document.addEventListener(event, updateActivity, true);
+        });
+
+        // Instantly check timer when user returns to the tab/app
+        document.addEventListener("visibilitychange", handleVisibilityChange);
+
+        lastActivityTime = Date.now(); // Initialize on start
+        
+        // Check every 5 seconds just to be safe
+        inactivityCheckInterval = setInterval(() => {
+            if (Date.now() - lastActivityTime >= INACTIVITY_LIMIT) {
+                logout(true); // true indicates timeout
+            }
+        }, 5000); 
+    }
+
+    function stopInactivityTracking() {
+        ['mousemove', 'mousedown', 'keypress', 'scroll', 'touchstart'].forEach(event => {
+            document.removeEventListener(event, updateActivity, true);
+        });
+        document.removeEventListener("visibilitychange", handleVisibilityChange);
+        
+        if (inactivityCheckInterval) {
+            clearInterval(inactivityCheckInterval);
+            inactivityCheckInterval = null;
+        }
+    }
+
+    function handleVisibilityChange() {
+        // If the user comes back to the tab, check if they've been gone too long
+        if (document.visibilityState === 'visible') {
+            if (Date.now() - lastActivityTime >= INACTIVITY_LIMIT) {
+                logout(true);
+            }
+        }
+    }
+
+    // --- SESSION MANAGEMENT ---
+    window.onload = function() {
+        const savedSecret = localStorage.getItem('adminSecret');
+        if (savedSecret) {
+            adminSecretValue = savedSecret;
+            document.getElementById('loginSection').style.display = 'none';
+            document.getElementById('dashboardSection').style.display = 'block';
+            switchTab('pending');
+            startInactivityTracking();
+        }
+    };
 
     function togglePassword() {
         const passwordInput = document.getElementById('adminSecret');
@@ -135,12 +248,25 @@
             return;
         }
         adminSecretValue = secret;
+        localStorage.setItem('adminSecret', secret);
         document.getElementById('loginError').innerText = "";
         document.getElementById('loginSection').style.display = 'none';
         document.getElementById('dashboardSection').style.display = 'block';
         switchTab('pending');
+        startInactivityTracking();
     }
 
+    function logout(isTimeout = false) {
+        stopInactivityTracking();
+        localStorage.removeItem('adminSecret');
+        
+        if (isTimeout) {
+            alert("Your session has expired due to inactivity. You will be logged out.");
+        }
+        location.reload();
+    }
+
+    // --- TAB LOGIC ---
     function switchTab(tab) {
         currentTab = tab;
         document.getElementById('tab-pending').classList.remove('active');
@@ -164,6 +290,147 @@
         else fetchApproved();
     }
 
+    // --- CUSTOM DURATION LOGIC ---
+    
+    // Workaround for <select> not firing onchange if clicking the same option again
+    function handleSelectClick(select) {
+        if (select.value === 'custom') {
+            select.value = '43200'; // Temporarily reset visually
+            select.setAttribute('data-just-reset', 'true');
+        }
+    }
+
+    function handleSelectBlur(select) {
+        if (select.getAttribute('data-just-reset') === 'true') {
+            if (select.getAttribute('data-custom')) {
+                select.value = 'custom'; // Restore if they clicked out without selecting anything
+            }
+            select.removeAttribute('data-just-reset');
+        }
+    }
+
+    function handleDurationChange(select, userId) {
+        select.removeAttribute('data-just-reset'); // Clear flag
+        if (select.value === 'custom') {
+            openCustomModal(userId);
+        }
+    }
+
+    function openCustomModal(userId) {
+        activeUserIdForCustom = userId;
+        const select = document.getElementById(`duration_${userId}`);
+        
+        const yEl = document.getElementById('custom_years');
+        const moEl = document.getElementById('custom_months');
+        const dEl = document.getElementById('custom_days');
+        const hEl = document.getElementById('custom_hours');
+        const miEl = document.getElementById('custom_minutes');
+
+        // Reset fields first
+        yEl.value = '';
+        moEl.value = '';
+        dEl.value = '';
+        hEl.value = '';
+        miEl.value = '';
+
+        // Pre-fill fields if there's an existing custom duration
+        const existingMinutes = parseInt(select.getAttribute('data-custom') || 0);
+        if (existingMinutes > 0) {
+            let remaining = existingMinutes;
+            const y = Math.floor(remaining / (365 * 24 * 60));
+            remaining -= y * (365 * 24 * 60);
+            
+            const mo = Math.floor(remaining / (30 * 24 * 60));
+            remaining -= mo * (30 * 24 * 60);
+            
+            const d = Math.floor(remaining / (24 * 60));
+            remaining -= d * (24 * 60);
+            
+            const h = Math.floor(remaining / 60);
+            const mi = remaining % 60;
+
+            if (y > 0) yEl.value = y;
+            if (mo > 0) moEl.value = mo;
+            if (d > 0) dEl.value = d;
+            if (h > 0) hEl.value = h;
+            if (mi > 0) miEl.value = mi;
+        }
+
+        document.getElementById('customModal').style.display = 'flex';
+    }
+
+    function closeCustomModal() {
+        document.getElementById('customModal').style.display = 'none';
+        // Reset to 1 Month default if user cancels and hasn't set a custom time yet
+        const select = document.getElementById(`duration_${activeUserIdForCustom}`);
+        if (select && select.value === 'custom' && !select.getAttribute('data-custom')) {
+            select.value = '43200'; 
+        }
+        activeUserIdForCustom = null;
+    }
+
+    function saveCustomDuration() {
+        const yEl = document.getElementById('custom_years');
+        const moEl = document.getElementById('custom_months');
+        const dEl = document.getElementById('custom_days');
+        const hEl = document.getElementById('custom_hours');
+        const miEl = document.getElementById('custom_minutes');
+
+        const yVal = yEl.value.trim();
+        const moVal = moEl.value.trim();
+        const dVal = dEl.value.trim();
+        const hVal = hEl.value.trim();
+        const miVal = miEl.value.trim();
+
+        let errors = [];
+
+        // 1. Check for decimals
+        if (yVal.includes('.') || moVal.includes('.') || dVal.includes('.') || hVal.includes('.') || miVal.includes('.')) {
+            errors.push("• Decimals are not allowed. Please enter whole numbers only.");
+        }
+
+        // 2. Check limits
+        const years = parseInt(yVal, 10) || 0;
+        const months = parseInt(moVal, 10) || 0;
+        const days = parseInt(dVal, 10) || 0;
+        const hours = parseInt(hVal, 10) || 0;
+        const minutes = parseInt(miVal, 10) || 0;
+
+        if (years < 0 || years > 100) errors.push("• Years must be between 0 and 100.");
+        if (months < 0 || months > 12) errors.push("• Months must be between 0 and 12.");
+        if (days < 0 || days > 31) errors.push("• Days must be between 0 and 31.");
+        if (hours < 0 || hours > 24) errors.push("• Hours must be between 0 and 24.");
+        if (minutes < 0 || minutes > 60) errors.push("• Minutes must be between 0 and 60.");
+
+        // If there are any errors, show them all together and stop
+        if (errors.length > 0) {
+            alert("Please correct the following issues:\n\n" + errors.join("\n"));
+            return;
+        }
+
+        // Convert to total minutes
+        const totalMinutes = (years * 365 * 24 * 60) + (months * 30 * 24 * 60) + (days * 24 * 60) + (hours * 60) + minutes;
+
+        if (totalMinutes === 0) {
+            alert("Total duration cannot be 0. Please enter a valid duration or select Permanent.");
+            yEl.focus();
+            return;
+        }
+
+        const select = document.getElementById(`duration_${activeUserIdForCustom}`);
+        if (select) {
+            select.setAttribute('data-custom', totalMinutes);
+            // Update the visual text in the dropdown to show the custom value
+            const selectedOption = select.options[select.selectedIndex];
+            if (selectedOption.value === 'custom') {
+                selectedOption.text = `Custom (${totalMinutes} mins)`;
+            }
+        }
+        document.getElementById('customModal').style.display = 'none';
+        activeUserIdForCustom = null;
+    }
+
+    // --- FETCH & ACTION LOGIC ---
     async function fetchPending() {
         const tableBody = document.getElementById('pendingBody');
         tableBody.innerHTML = '<tr><td colspan="7" style="text-align: center;">Loading...</td></tr>';
@@ -173,13 +440,12 @@
                 headers: { 'x-admin-secret': adminSecretValue }
             });
             
-            if(response.status === 401) { alert("Incorrect Secret."); location.reload(); return; }
+            if(response.status === 401) { alert("Incorrect Secret."); logout(false); return; }
             const data = await response.json();
             
             if (data.success && data.users.length > 0) {
                 tableBody.innerHTML = '';
                 data.users.forEach(user => {
-                    // We use user.display_id for the number, but user.id for the buttons
                     tableBody.innerHTML += `
                         <tr>
                             <td>#${user.display_id}</td>
@@ -191,12 +457,14 @@
                             </td>
                             <td><span class="loc-text">${user.real_address || 'Not captured'}</span></td>
                             <td>
-                                <select id="duration_${user.id}">
-                                    <option value="30">1 Month</option>
-                                    <option value="90">3 Months</option>
-                                    <option value="180">6 Months</option>
-                                    <option value="365">1 Year</option>
+                                <!-- Added onclick and onblur to handle re-selecting Custom -->
+                                <select id="duration_${user.id}" onchange="handleDurationChange(this, ${user.id})" onclick="handleSelectClick(this)" onblur="handleSelectBlur(this)">
+                                    <option value="43200">1 Month</option>
+                                    <option value="129600">3 Months</option>
+                                    <option value="259200">6 Months</option>
+                                    <option value="525600">1 Year</option>
                                     <option value="0">Permanent</option>
+                                    <option value="custom">Custom...</option>
                                 </select>
                             </td>
                             <td>
@@ -223,7 +491,7 @@
                 headers: { 'x-admin-secret': adminSecretValue }
             });
             
-            if(response.status === 401) { alert("Incorrect Secret."); location.reload(); return; }
+            if(response.status === 401) { alert("Incorrect Secret."); logout(false); return; }
             const data = await response.json();
             
             if (data.success && data.users.length > 0) {
@@ -233,7 +501,6 @@
                     const year = expDate.getFullYear();
                     const dateStr = (year > 2100) ? "Permanent" : expDate.toLocaleDateString() + " " + expDate.toLocaleTimeString();
                     
-                    // We use user.display_id for the number, but user.id for the button
                     tableBody.innerHTML += `
                         <tr>
                             <td>#${user.display_id}</td>
@@ -260,12 +527,22 @@
     }
 
     async function approveUser(id) {
-        const duration = document.getElementById(`duration_${id}`).value;
+        const select = document.getElementById(`duration_${id}`);
+        let durationMinutes = parseInt(select.value);
+
+        if (select.value === 'custom') {
+            durationMinutes = parseInt(select.getAttribute('data-custom') || 0);
+            if (durationMinutes === 0) {
+                alert("Custom duration is not set. Please set a custom duration first.");
+                return;
+            }
+        }
+
         try {
             const response = await fetch(`${API_URL}/api/admin/approve`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'x-admin-secret': adminSecretValue },
-                body: JSON.stringify({ id: id, duration_days: parseInt(duration) })
+                body: JSON.stringify({ id: id, duration_minutes: durationMinutes })
             });
             const data = await response.json();
             if (data.success) fetchPending();
