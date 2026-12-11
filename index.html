@@ -63,7 +63,7 @@
             <span class="toggle-eye" id="toggleEye" onclick="togglePassword()">👁️</span>
         </div>
         
-        <button class="btn-primary" onclick="login()" style="width: 95%;">Login</button>
+        <button class="btn-primary" id="loginBtn" onclick="login()" style="width: 95%;">Login</button>
         <div id="loginError" class="error"></div>
     </div>
 
@@ -178,20 +178,14 @@
     }
 
     function startInactivityTracking() {
-        // Listen for user interactions (Desktop & Mobile)
         ['mousemove', 'mousedown', 'keypress', 'scroll', 'touchstart'].forEach(event => {
             document.addEventListener(event, updateActivity, true);
         });
-
-        // Instantly check timer when user returns to the tab/app
         document.addEventListener("visibilitychange", handleVisibilityChange);
-
-        lastActivityTime = Date.now(); // Initialize on start
-        
-        // Check every 5 seconds just to be safe
+        lastActivityTime = Date.now();
         inactivityCheckInterval = setInterval(() => {
             if (Date.now() - lastActivityTime >= INACTIVITY_LIMIT) {
-                logout(true); // true indicates timeout
+                logout(true);
             }
         }, 5000); 
     }
@@ -201,7 +195,6 @@
             document.removeEventListener(event, updateActivity, true);
         });
         document.removeEventListener("visibilitychange", handleVisibilityChange);
-        
         if (inactivityCheckInterval) {
             clearInterval(inactivityCheckInterval);
             inactivityCheckInterval = null;
@@ -209,7 +202,6 @@
     }
 
     function handleVisibilityChange() {
-        // If the user comes back to the tab, check if they've been gone too long
         if (document.visibilityState === 'visible') {
             if (Date.now() - lastActivityTime >= INACTIVITY_LIMIT) {
                 logout(true);
@@ -218,14 +210,28 @@
     }
 
     // --- SESSION MANAGEMENT ---
-    window.onload = function() {
+    window.onload = async function() {
         const savedSecret = localStorage.getItem('adminSecret');
         if (savedSecret) {
-            adminSecretValue = savedSecret;
-            document.getElementById('loginSection').style.display = 'none';
-            document.getElementById('dashboardSection').style.display = 'block';
-            switchTab('pending');
-            startInactivityTracking();
+            // Validate saved secret silently before showing dashboard
+            try {
+                const response = await fetch(`${API_URL}/api/admin/pending`, {
+                    headers: { 'x-admin-secret': savedSecret }
+                });
+                
+                if (response.status === 401) {
+                    localStorage.removeItem('adminSecret');
+                    document.getElementById('loginError').innerText = "Saved session invalid. Please log in again.";
+                } else {
+                    adminSecretValue = savedSecret;
+                    document.getElementById('loginSection').style.display = 'none';
+                    document.getElementById('dashboardSection').style.display = 'block';
+                    switchTab('pending');
+                    startInactivityTracking();
+                }
+            } catch (err) {
+                document.getElementById('loginError').innerText = "Network error. Please log in.";
+            }
         }
     };
 
@@ -241,19 +247,47 @@
         }
     }
 
-    function login() {
+    async function login() {
         const secret = document.getElementById('adminSecret').value;
+        const loginBtn = document.getElementById('loginBtn');
+        const errorEl = document.getElementById('loginError');
+
         if(!secret) {
-            document.getElementById('loginError').innerText = "Please enter a secret.";
+            errorEl.innerText = "Please enter a secret.";
             return;
         }
-        adminSecretValue = secret;
-        localStorage.setItem('adminSecret', secret);
-        document.getElementById('loginError').innerText = "";
-        document.getElementById('loginSection').style.display = 'none';
-        document.getElementById('dashboardSection').style.display = 'block';
-        switchTab('pending');
-        startInactivityTracking();
+
+        // Show loading state
+        errorEl.innerText = "";
+        loginBtn.innerText = "Verifying...";
+        loginBtn.disabled = true;
+
+        try {
+            // Verify the secret before showing dashboard
+            const response = await fetch(`${API_URL}/api/admin/pending`, {
+                headers: { 'x-admin-secret': secret }
+            });
+
+            if (response.status === 401) {
+                errorEl.innerText = "Incorrect Admin Secret. Access Denied.";
+                loginBtn.innerText = "Login";
+                loginBtn.disabled = false;
+                return;
+            }
+
+            // Success: Save session and open dashboard
+            adminSecretValue = secret;
+            localStorage.setItem('adminSecret', secret);
+            document.getElementById('loginSection').style.display = 'none';
+            document.getElementById('dashboardSection').style.display = 'block';
+            switchTab('pending');
+            startInactivityTracking();
+            
+        } catch (err) {
+            errorEl.innerText = "Network Error: " + err.message;
+            loginBtn.innerText = "Login";
+            loginBtn.disabled = false;
+        }
     }
 
     function logout(isTimeout = false) {
@@ -291,11 +325,9 @@
     }
 
     // --- CUSTOM DURATION LOGIC ---
-    
-    // Workaround for <select> not firing onchange if clicking the same option again
     function handleSelectClick(select) {
         if (select.value === 'custom') {
-            select.value = '43200'; // Temporarily reset visually
+            select.value = '43200'; 
             select.setAttribute('data-just-reset', 'true');
         }
     }
@@ -303,14 +335,14 @@
     function handleSelectBlur(select) {
         if (select.getAttribute('data-just-reset') === 'true') {
             if (select.getAttribute('data-custom')) {
-                select.value = 'custom'; // Restore if they clicked out without selecting anything
+                select.value = 'custom'; 
             }
             select.removeAttribute('data-just-reset');
         }
     }
 
     function handleDurationChange(select, userId) {
-        select.removeAttribute('data-just-reset'); // Clear flag
+        select.removeAttribute('data-just-reset'); 
         if (select.value === 'custom') {
             openCustomModal(userId);
         }
@@ -326,26 +358,21 @@
         const hEl = document.getElementById('custom_hours');
         const miEl = document.getElementById('custom_minutes');
 
-        // Reset fields first
         yEl.value = '';
         moEl.value = '';
         dEl.value = '';
         hEl.value = '';
         miEl.value = '';
 
-        // Pre-fill fields if there's an existing custom duration
         const existingMinutes = parseInt(select.getAttribute('data-custom') || 0);
         if (existingMinutes > 0) {
             let remaining = existingMinutes;
             const y = Math.floor(remaining / (365 * 24 * 60));
             remaining -= y * (365 * 24 * 60);
-            
             const mo = Math.floor(remaining / (30 * 24 * 60));
             remaining -= mo * (30 * 24 * 60);
-            
             const d = Math.floor(remaining / (24 * 60));
             remaining -= d * (24 * 60);
-            
             const h = Math.floor(remaining / 60);
             const mi = remaining % 60;
 
@@ -361,7 +388,6 @@
 
     function closeCustomModal() {
         document.getElementById('customModal').style.display = 'none';
-        // Reset to 1 Month default if user cancels and hasn't set a custom time yet
         const select = document.getElementById(`duration_${activeUserIdForCustom}`);
         if (select && select.value === 'custom' && !select.getAttribute('data-custom')) {
             select.value = '43200'; 
@@ -384,12 +410,10 @@
 
         let errors = [];
 
-        // 1. Check for decimals
         if (yVal.includes('.') || moVal.includes('.') || dVal.includes('.') || hVal.includes('.') || miVal.includes('.')) {
             errors.push("• Decimals are not allowed. Please enter whole numbers only.");
         }
 
-        // 2. Check limits
         const years = parseInt(yVal, 10) || 0;
         const months = parseInt(moVal, 10) || 0;
         const days = parseInt(dVal, 10) || 0;
@@ -402,13 +426,11 @@
         if (hours < 0 || hours > 24) errors.push("• Hours must be between 0 and 24.");
         if (minutes < 0 || minutes > 60) errors.push("• Minutes must be between 0 and 60.");
 
-        // If there are any errors, show them all together and stop
         if (errors.length > 0) {
             alert("Please correct the following issues:\n\n" + errors.join("\n"));
             return;
         }
 
-        // Convert to total minutes
         const totalMinutes = (years * 365 * 24 * 60) + (months * 30 * 24 * 60) + (days * 24 * 60) + (hours * 60) + minutes;
 
         if (totalMinutes === 0) {
@@ -420,7 +442,6 @@
         const select = document.getElementById(`duration_${activeUserIdForCustom}`);
         if (select) {
             select.setAttribute('data-custom', totalMinutes);
-            // Update the visual text in the dropdown to show the custom value
             const selectedOption = select.options[select.selectedIndex];
             if (selectedOption.value === 'custom') {
                 selectedOption.text = `Custom (${totalMinutes} mins)`;
@@ -440,7 +461,7 @@
                 headers: { 'x-admin-secret': adminSecretValue }
             });
             
-            if(response.status === 401) { alert("Incorrect Secret."); logout(false); return; }
+            if(response.status === 401) { logout(false); return; }
             const data = await response.json();
             
             if (data.success && data.users.length > 0) {
@@ -457,7 +478,6 @@
                             </td>
                             <td><span class="loc-text">${user.real_address || 'Not captured'}</span></td>
                             <td>
-                                <!-- Added onclick and onblur to handle re-selecting Custom -->
                                 <select id="duration_${user.id}" onchange="handleDurationChange(this, ${user.id})" onclick="handleSelectClick(this)" onblur="handleSelectBlur(this)">
                                     <option value="43200">1 Month</option>
                                     <option value="129600">3 Months</option>
@@ -491,7 +511,7 @@
                 headers: { 'x-admin-secret': adminSecretValue }
             });
             
-            if(response.status === 401) { alert("Incorrect Secret."); logout(false); return; }
+            if(response.status === 401) { logout(false); return; }
             const data = await response.json();
             
             if (data.success && data.users.length > 0) {
